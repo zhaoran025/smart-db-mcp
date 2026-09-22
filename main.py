@@ -11,6 +11,8 @@ from crypto import encrypt, decrypt
 from db_connector import get_engine, dispose_engine
 import dm_tool
 import mysql_tool
+import sqlite_tool
+import pg_tool
 
 app = FastAPI(title="SmartDB MCP管理系统")
 
@@ -181,13 +183,15 @@ async def forbid_dml(db_id: int):
         return {"success": True, "message": f"数据库 [{row[0]}] 已禁止增删改"}
 
 
-SUPPORTED_DB_TYPES = {"dm", "gbase_8a", "gbase_8c", "mysql"}
+SUPPORTED_DB_TYPES = {"dm", "gbase_8a", "gbase_8c", "mysql", "sqlite", "pg"}
 
 DB_TYPE_LABELS = {
     "dm": "达梦",
     "gbase_8a": "GBase 8a",
     "gbase_8c": "GBase 8c",
     "mysql": "MySQL",
+    "sqlite": "SQLite",
+    "pg": "PostgreSQL",
 }
 
 
@@ -199,7 +203,7 @@ def _get_active_db_config() -> dict:
         if not row:
             raise HTTPException(status_code=400, detail="未启用任何数据库，请先在管理页面启用MCP")
         db_id, db_type, host, port, username, encrypted_pwd, database, name, dml_allowed = row
-        pwd = decrypt(encrypted_pwd)
+        pwd = decrypt(encrypted_pwd) if encrypted_pwd else ""
         return {
             "id": db_id,
             "db_type": db_type,
@@ -221,7 +225,7 @@ def _get_db_config(db_id: int) -> dict:
         if not row:
             raise HTTPException(status_code=404, detail="数据库配置不存在")
         db_type, host, port, username, encrypted_pwd, database, name, dml_allowed = row
-        pwd = decrypt(encrypted_pwd)
+        pwd = decrypt(encrypted_pwd) if encrypted_pwd else ""
         return {
             "db_type": db_type,
             "host": host,
@@ -295,6 +299,10 @@ async def mcp_get_table_list(req: TableListRequest):
                 data = dm_tool.get_table_list(conn, config["database"])
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 data = mysql_tool.get_table_list(conn, config["database"])
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                data = pg_tool.get_table_list(conn, config["database"])
+            elif config["db_type"] == "sqlite":
+                data = sqlite_tool.get_table_list(conn, config["database"])
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持查表列表")
             return {"success": True, "data": data}
@@ -314,6 +322,10 @@ async def mcp_get_table_ddl(req: TableDDLRequest):
                 ddl = dm_tool.get_table_ddl(conn, config["database"], req.table_name)
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 ddl = mysql_tool.get_table_ddl(conn, config["database"], req.table_name)
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                ddl = pg_tool.get_table_ddl(conn, config["database"], req.table_name)
+            elif config["db_type"] == "sqlite":
+                ddl = sqlite_tool.get_table_ddl(conn, config["database"], req.table_name)
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持查表结构")
             return {"success": True, "data": ddl}
@@ -333,6 +345,10 @@ async def mcp_get_column_enum(req: ColumnEnumRequest):
                 values = dm_tool.get_column_enum(conn, config["database"], req.table_name, req.column_name, req.keyword)
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 values = mysql_tool.get_column_enum(conn, config["database"], req.table_name, req.column_name, req.keyword)
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                values = pg_tool.get_column_enum(conn, config["database"], req.table_name, req.column_name, req.keyword)
+            elif config["db_type"] == "sqlite":
+                values = sqlite_tool.get_column_enum(conn, config["database"], req.table_name, req.column_name, req.keyword)
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持查枚举值")
             return {"success": True, "data": ";".join(values)}
@@ -352,6 +368,10 @@ async def mcp_get_table_sample(req: TableSampleRequest):
                 data = dm_tool.get_table_sample(conn, config["database"], req.table_name)
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 data = mysql_tool.get_table_sample(conn, config["database"], req.table_name)
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                data = pg_tool.get_table_sample(conn, config["database"], req.table_name)
+            elif config["db_type"] == "sqlite":
+                data = sqlite_tool.get_table_sample(conn, config["database"], req.table_name)
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持查样例数据")
             return {"success": True, "data": data}
@@ -371,6 +391,10 @@ async def mcp_verify_sql(req: VerifySQLRequest):
                 result = dm_tool.verify_sql(conn, req.sql)
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 result = mysql_tool.verify_sql(conn, req.sql)
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                result = pg_tool.verify_sql(conn, req.sql)
+            elif config["db_type"] == "sqlite":
+                result = sqlite_tool.verify_sql(conn, req.sql)
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持SQL校验")
             return {"success": True, "data": result}
@@ -390,6 +414,10 @@ async def mcp_execute_sql(req: ExecuteSQLRequest):
                 result = dm_tool.execute_sql(conn, req.sql, config.get("dml_allowed", False))
             elif config["db_type"] in ("mysql", "gbase_8a"):
                 result = mysql_tool.execute_sql(conn, req.sql, config.get("dml_allowed", False))
+            elif config["db_type"] in ("pg", "postgres", "postgresql", "gbase_8c"):
+                result = pg_tool.execute_sql(conn, req.sql, config.get("dml_allowed", False))
+            elif config["db_type"] == "sqlite":
+                result = sqlite_tool.execute_sql(conn, req.sql, config.get("dml_allowed", False))
             else:
                 raise HTTPException(status_code=400, detail=f"数据库类型 [{config['db_type']}] 暂不支持执行SQL")
             return result
@@ -407,7 +435,7 @@ def _get_db_config_by_name(name: str) -> dict:
         if not row:
             raise HTTPException(status_code=404, detail=f"数据库配置 [{name}] 不存在")
         db_type, host, port, username, encrypted_pwd, database, n, dml_allowed = row
-        pwd = decrypt(encrypted_pwd)
+        pwd = decrypt(encrypted_pwd) if encrypted_pwd else ""
         return {
             "db_type": db_type,
             "host": host,

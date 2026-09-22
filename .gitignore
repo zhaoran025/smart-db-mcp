@@ -14,6 +14,7 @@ data/
 
 .idea/
 .vscode/
+.qoder/
 *.swp
 *.swo
 

@@ -125,6 +125,7 @@ def execute_sql(conn, sql_str: str, dml_allowed: bool = False) -> dict:
             data = [dict(zip(columns, row)) for row in rows]
             return {"success": True, "type": "query", "data": data, "row_count": len(data)}
         else:
+            conn.commit()
             affected = result.rowcount
             return {"success": True, "type": "dml", "affected_rows": affected}
     except Exception as e:

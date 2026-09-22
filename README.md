@@ -7,7 +7,7 @@
 - 🔌 **MCP 协议**：标准 stdio 传输，直接集成到 Trae / Claude Desktop 等 AI 工具
 - 🌐 **Web 管理后台**：浏览器配置数据库连接，无需改配置文件
 - 🛡️ **安全控制**：密码加密存储，增删改需单独授权，查询自动限制 100 行
-- 🗄️ **多数据库支持**：达梦 (DM)、MySQL、GBase 8a、GBase 8c
+- 🗄️ **多数据库支持**：达梦 (DM)、MySQL、SQLite、PostgreSQL、GBase 8a、GBase 8c
 - 📦 **单文件分发**：打包成单个 EXE，拷贝即用
 
 ## 📥 直接下载
@@ -153,6 +153,7 @@ SQL 校验通过后，调用 `execute_sql` 执行查询，将结果以清晰的�
 ├── db_connector.py     # 数据库连接引擎
 ├── dm_tool.py          # 达梦数据库工具函数
 ├── mysql_tool.py       # MySQL 数据库工具函数
+├── pg_tool.py          # PostgreSQL 数据库工具函数
 ├── crypto.py           # 密码加密/解密
 ├── static/
 │   └── index.html      # Web 管理页面
@@ -178,6 +179,8 @@ SQL 校验通过后，调用 `execute_sql` 执行查询，将结果以清晰的�
 |--------|----------|----------|
 | 达梦 (DM) | `dm` | 5236 |
 | MySQL | `mysql` | 3306 |
+| SQLite | `sqlite` | - |
+| PostgreSQL | `pg` | 5432 |
 | GBase 8a | `gbase_8a` | 5258 |
 | GBase 8c | `gbase_8c` | 5432 |
 

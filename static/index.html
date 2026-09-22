@@ -132,8 +132,11 @@
             font-weight: 600;
         }
         .db-type-dm { background: #e3f2fd; color: #1565c0; }
+        .db-type-mysql { background: #fce4ec; color: #c62828; }
+        .db-type-sqlite { background: #f3e5f5; color: #7b1fa2; }
         .db-type-gbase_8a { background: #fff3e0; color: #e65100; }
         .db-type-gbase_8c { background: #e8f5e9; color: #2e7d32; }
+        .db-type-pg { background: #e3f2fd; color: #336791; }
         .actions { display: flex; gap: 6px; }
 
         .modal-overlay {
@@ -340,13 +343,15 @@
                     <select id="f_db_type" onchange="onDbTypeChange()">
                         <option value="dm">达梦 (DM)</option>
                         <option value="mysql">MySQL</option>
+                        <option value="pg">PostgreSQL</option>
+                        <option value="sqlite">SQLite</option>
                         <option value="gbase_8a">GBase 8a (MySQL协议)</option>
                         <option value="gbase_8c">GBase 8c (PostgreSQL协议)</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label>数据库名 <span class="required">*</span></label>
-                    <input type="text" id="f_database" placeholder="数据库名称">
+                    <input type="text" id="f_database" placeholder="数据库名称 / SQLite文件路径">
                 </div>
             </div>
             <div id="remoteFields">
@@ -449,7 +454,7 @@ async function loadDatabases() {
             return `<tr>
                 <td>${db.id}</td>
                 <td><strong>${esc(db.name)}</strong></td>
-                <td><span class="db-type-badge db-type-${db.db_type}">${({dm:'达梦',gbase_8a:'GBase 8a',gbase_8c:'GBase 8c'})[db.db_type]||db.db_type}</span></td>
+                <td><span class="db-type-badge db-type-${db.db_type}">${({dm:'达梦',gbase_8a:'GBase 8a',gbase_8c:'GBase 8c',mysql:'MySQL',sqlite:'SQLite',pg:'PostgreSQL'})[db.db_type]||db.db_type}</span></td>
                 <td>${esc(db.host || '-')}</td>
                 <td>${db.port || '-'}</td>
                 <td>${esc(db.username || '-')}</td>
@@ -479,8 +484,15 @@ function esc(s) {
 
 function onDbTypeChange() {
     const type = document.getElementById('f_db_type').value;
+    const remoteFields = document.getElementById('remoteFields');
+    if (type === 'sqlite') {
+        remoteFields.style.display = 'none';
+    } else {
+        remoteFields.style.display = '';
+    }
     if (type === 'dm') document.getElementById('f_port').value = 5236;
     if (type === 'mysql') document.getElementById('f_port').value = 3306;
+    if (type === 'pg') document.getElementById('f_port').value = 5432;
     if (type === 'gbase_8a') document.getElementById('f_port').value = 5258;
     if (type === 'gbase_8c') document.getElementById('f_port').value = 5432;
 }
