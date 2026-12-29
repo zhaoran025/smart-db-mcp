@@ -48,22 +48,9 @@ pip install vendor/dmpython-2.5.32-cp311-cp311-win_amd64.whl vendor/dmsqlalchemy
 
 > 达梦驱动仅支持 Windows x64 + Python 3.11，其他平台请从达梦官方获取对应版本。
 
-### 配置到 Trae
+### 配置到 AI 工具
 
-在 Trae 的 MCP 配置中添加：
-
-```json
-{
-  "mcpServers": {
-    "smart-db-mcp": {
-      "command": "python",
-      "args": ["C:\\path\\to\\run.py"]
-    }
-  }
-}
-```
-
-或使用打包好的 EXE：
+在 AI 工具的 MCP 配置中添加（所有支持 stdio MCP 的工具配置结构相同，只是配置文件位置不同）：
 
 ```json
 {
@@ -75,6 +62,32 @@ pip install vendor/dmpython-2.5.32-cp311-cp311-win_amd64.whl vendor/dmsqlalchemy
   }
 }
 ```
+
+> Windows 路径建议用双反斜杠 `C:\\path\\to\\exe` 或正斜杠 `C:/path/to/exe`。
+
+各工具的配置位置：
+
+| 工具 | 配置位置 |
+|------|----------|
+| Trae | AI 对话面板 → MCP → 添加 MCP → 手动添加 JSON；或项目下 `.trae/mcp.json` |
+| Cursor | 设置 → MCP → Add Server；项目下 `.cursor/mcp.json`，全局 `~/.cursor/mcp.json` |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` |
+| VS Code (Copilot) | 项目下 `.vscode/mcp.json`（顶层键用 `"servers"`） |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Cline / Roo Code | 扩展侧栏 MCP → Configure → `cline_mcp_settings.json` |
+
+注意事项：
+
+1. 修改配置后需重启工具或刷新 MCP 连接
+2. 默认模式下 exe 会附带启动 Web 管理后台（`http://127.0.0.1:8765`）；多个工具同时使用时，可给非主力工具加 `"args": ["--no-web"]` 避免端口冲突
+3. `--web` 仅启动管理后台，`--no-web` 纯 MCP 模式，`--port` 可改管理后台端口
+
+### 多库使用（v1.2+）
+
+支持同时启用多个数据库。AI 查询流程：
+
+1. 先调用 `get_database_list` 获取当前已开启的数据库列表（含 `db_id`、库名、类型、是否允许增删改）
+2. 之后所有查询工具（`get_table_list`、`get_table_ddl`、`get_column_enum`、`get_table_simple_data`、`verify_sql`、`execute_sql`）都必须携带 `db_id` 参数指定目标库
 
 ### 配置数据库
 
@@ -103,11 +116,14 @@ python -m PyInstaller smart-db-mcp.spec --noconfirm
 
 当用户提出数据查询需求时，按以下步骤操作：
 
+### 第零步：确认目标数据库
+调用 `get_database_list` 获取当前已开启的数据库列表，根据用户需求确定要查询的库，记住对应的 `db_id`。后续所有工具调用都必须携带该 `db_id`。
+
 ### 第一步：了解数据库结构
-调用 `get_table_list` 获取所有表列表，了解有哪些表可用。根据用户提到的业务关键词（如"合同"、"凭证"、"资产"等）匹配表名或表注释，锁定相关表。
+调用 `get_table_list`（携带 `db_id`）获取所有表列表，了解有哪些表可用。根据用户提到的业务关键词（如"合同"、"凭证"、"资产"等）匹配表名或表注释，锁定相关表。
 
 ### 第二步：查看表字段详情
-对锁定的表调用 `get_table_ddl`，获取完整的字段结构、类型和业务注释。重点关注：
+对锁定的表调用 `get_table_ddl`（携带 `db_id`），获取完整的字段结构、类型和业务注释。重点关注：
 - 字段名和业务含义
 - 字段类型（VARCHAR/NUMBER/DATE 等）
 - 主键字段
@@ -127,14 +143,15 @@ SQL 校验通过后，调用 `execute_sql` 执行查询，将结果以清晰的�
 
 ## 重要规则
 
-1. **永远不要猜测字段名或枚举值**，必须先查 DDL 和枚举再生成 SQL
-2. **表名必须带 OWNER 前缀**，格式为 `OWNER.TABLE_NAME`（如 `DEV.ai_task_result`），从 `get_table_list` 返回的 owner 和 table_name 拼接
-3. **SELECT 语句会自动限制 100 行**，无需手动加 LIMIT，除非需要更少的数据
-4. **INSERT/UPDATE/DELETE 需要用户明确确认后才能执行**，且需页面已授权增删改，未授权时告知用户去管理页面开启
-5. 生成 SQL 时优先使用注释中明确的枚举值作为 WHERE 条件
-6. 涉及多表关联时，先分别查 DDL 确认关联字段
-7. 如果用户需求模糊，主动追问澄清，不要自行假设
-8. 查询结果为空时，建议用户检查筛选条件或查看样例数据确认数据内容
+1. **查询前必须先调用 `get_database_list` 确定目标库**，后续所有工具调用都携带对应的 `db_id`
+2. **永远不要猜测字段名或枚举值**，必须先查 DDL 和枚举再生成 SQL
+3. **表名必须带 OWNER 前缀**，格式为 `OWNER.TABLE_NAME`（如 `DEV.ai_task_result`），从 `get_table_list` 返回的 owner 和 table_name 拼接
+4. **SELECT 语句会自动限制 100 行**，无需手动加 LIMIT，除非需要更少的数据
+5. **INSERT/UPDATE/DELETE 需要用户明确确认后才能执行**，且需页面已授权增删改，未授权时告知用户去管理页面开启
+6. 生成 SQL 时优先使用注释中明确的枚举值作为 WHERE 条件
+7. 涉及多表关联时，先分别查 DDL 确认关联字段
+8. 如果用户需求模糊，主动追问澄清，不要自行假设
+9. 查询结果为空时，建议用户检查筛选条件或查看样例数据确认数据内容
 
 ## 输出格式
 
@@ -166,12 +183,13 @@ SQL 校验通过后，调用 `execute_sql` 执行查询，将结果以清晰的�
 
 | 工具 | 说明 |
 |------|------|
-| `get_table_list` | 获取数据库中所有表列表（含 owner、表名、注释） |
-| `get_table_ddl` | 获取指定表的字段结构（含字段名、类型、业务注释） |
-| `get_column_enum` | 获取指定字段的枚举/字典值（最多30条） |
-| `get_table_simple_data` | 获取指定表的前3行样例数据 |
-| `verify_sql` | 校验 SQL 语法正确性 |
-| `execute_sql` | 执行 SQL 语句（查询自动限制100行） |
+| `get_database_list` | 获取当前已开启的数据库列表（含 db_id、库名、类型、DML 权限），查询前先调用 |
+| `get_table_list` | 获取数据库中所有表列表（含 owner、表名、注释），需带 `db_id` |
+| `get_table_ddl` | 获取指定表的字段结构（含字段名、类型、业务注释），需带 `db_id` |
+| `get_column_enum` | 获取指定字段的枚举/字典值（最多30条），需带 `db_id` |
+| `get_table_simple_data` | 获取指定表的前3行样例数据，需带 `db_id` |
+| `verify_sql` | 校验 SQL 语法正确性，需带 `db_id` |
+| `execute_sql` | 执行 SQL 语句（查询自动限制100行），需带 `db_id` |
 
 ## 支持的数据库
 

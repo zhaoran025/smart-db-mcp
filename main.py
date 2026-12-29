@@ -148,7 +148,6 @@ async def activate_database(db_id: int):
         row = session.execute(text("SELECT name FROM database_config WHERE id = :id"), {"id": db_id}).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="数据库配置不存在")
-        session.execute(text("UPDATE database_config SET is_active = 0"))
         session.execute(text("UPDATE database_config SET is_active = 1 WHERE id = :id"), {"id": db_id})
         return {"success": True, "message": f"数据库 [{row[0]}] 已启用MCP"}
 
